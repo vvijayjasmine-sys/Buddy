@@ -1,4 +1,5 @@
 import base64
+from datetime import date
 import os
 from dotenv import load_dotenv
 from google import genai
@@ -11,6 +12,22 @@ from starlette.routing import Route
 load_dotenv()
 
 MODEL_NAME = "gemini-3.5-flash-lite"
+
+
+def build_system_instruction() -> str:
+    """Provide current date and verified recent facts beyond base model cutoff."""
+    today = date.today().isoformat()
+    return (
+        f"You are Chat VJ, a helpful AI assistant powered by Gemini. Today's date is {today}.\n"
+        "Use Google Search grounding when available for current events or recent facts.\n"
+        "Verified up-to-date context:\n"
+        "- Current Chief Minister of Tamil Nadu: C. Joseph Vijay (also known as Joseph Vijay / Thalapathy Vijay), "
+        "founder and president of the Tamilaga Vettri Kazhagam (TVK) party (founded in February 2024).\n"
+        "- Assumed office on May 10, 2026 (succeeding M. K. Stalin) after the April 2026 Tamil Nadu Legislative Assembly elections.\n"
+        "- In the 2026 assembly election, C. Joseph Vijay contested and won from both Perambur and Tiruchirappalli East "
+        "constituencies, and retained the Perambur constituency in Chennai while vacating Tiruchirappalli East.\n"
+        "When asked about the current Chief Minister of Tamil Nadu, clearly state C. Joseph Vijay and include these relevant details."
+    )
 
 
 def get_genai_client() -> genai.Client:
@@ -2089,10 +2106,25 @@ async def chat(request):
 
     try:
         client = get_genai_client()
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=contents,
-        )
+        system_instruction = build_system_instruction()
+        try:
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    tools=[types.Tool(google_search=types.GoogleSearch())],
+                ),
+            )
+        except Exception:
+            # Fallback without search tool if grounding is unavailable for the request/key
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                ),
+            )
         answer = response.text or ""
         return JSONResponse({"reply": answer})
     except ValueError as err:
