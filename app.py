@@ -1,5 +1,7 @@
 import base64
 from datetime import date
+import base64
+from datetime import date
 import os
 from dotenv import load_dotenv
 from google import genai
@@ -262,6 +264,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     .sidebar-new-btn:hover { border-color: var(--accent); }
 
+    .sidebar-search-wrap {
+      padding: var(--space-3) var(--space-3) 0;
+    }
+
+    .sidebar-search {
+      width: 100%;
+      height: 34px;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: var(--text-xs);
+      outline: none;
+    }
+
+    .sidebar-search::placeholder { color: var(--text-muted); }
+    .sidebar-search:focus { border-color: var(--accent); }
+
     .sidebar-body {
       flex: 1;
       overflow-y: auto;
@@ -286,22 +308,294 @@ HTML_PAGE = r"""<!DOCTYPE html>
       gap: 2px;
     }
 
+    .history-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: var(--radius-sm);
+      padding-right: 4px;
+    }
+
+    .history-row:hover,
+    .history-row:focus-within,
+    .history-row.is-active {
+      background: var(--surface-elevated);
+    }
+
     .history-item {
-      width: 100%;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
       text-align: left;
-      padding: var(--space-2) var(--space-3);
+      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
       border-radius: var(--radius-sm);
       font-size: var(--text-sm);
       color: var(--text-secondary);
+    }
+
+    .history-row:hover .history-item,
+    .history-row.is-active .history-item {
+      color: var(--text-primary);
+    }
+
+    .history-title {
+      flex: 1;
+      min-width: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .history-item:hover,
-    .history-item.is-active {
-      background: var(--surface-elevated);
+    .history-lock-icon {
+      width: 13px;
+      height: 13px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .history-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+
+    .history-row:hover .history-actions,
+    .history-row:focus-within .history-actions,
+    .history-row.is-active .history-actions {
+      opacity: 1;
+    }
+
+    .history-action-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+    }
+
+    .history-action-btn:hover {
+      background: var(--bg);
       color: var(--text-primary);
+    }
+
+    .history-action-btn.is-danger:hover {
+      color: var(--error);
+    }
+
+    .history-action-btn .icon { width: 14px; height: 14px; }
+
+    .sidebar-footer {
+      padding: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+      flex: 1;
+    }
+
+    .user-avatar-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-solid);
+      color: #FFFFFF;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .user-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .user-name {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-status {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .logout-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .logout-btn:hover {
+      color: var(--error);
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .logout-btn .icon { width: 14px; height: 14px; }
+
+    /* Locked Chat View & Modals / Auth Screen */
+    .lock-view {
+      margin: auto 0;
+      padding: var(--space-8) var(--space-4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      animation: fadeSlideIn var(--duration-base) var(--ease-out);
+    }
+
+    .lock-card {
+      width: 100%;
+      max-width: 380px;
+      padding: var(--space-6);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .lock-form {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .field-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      outline: none;
+    }
+
+    .field-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .primary-btn {
+      height: 40px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-sm);
+      background: var(--accent-solid);
+      color: #FFFFFF;
+      font-size: var(--text-sm);
+      font-weight: 600;
+    }
+
+    .primary-btn:hover { background: var(--accent-solid-hover); }
+
+    .secondary-btn {
+      height: 36px;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: 500;
+    }
+
+    .secondary-btn:hover { color: var(--text-primary); }
+
+    .field-error {
+      min-height: 16px;
+      font-size: var(--text-xs);
+      color: var(--error);
+    }
+
+    .modal-backdrop,
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+      z-index: 60;
+    }
+
+    .modal-backdrop[hidden],
+    .auth-overlay[hidden],
+    .lock-view[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      padding: var(--space-6);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      animation: fadeSlideIn var(--duration-fast) var(--ease-out);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: 600;
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      margin-top: var(--space-1);
     }
 
     .history-empty {
@@ -1080,7 +1374,31 @@ HTML_PAGE = r"""<!DOCTYPE html>
           </svg>
         </button>
       </div>
+      <div class="sidebar-search-wrap">
+        <input
+          id="sidebar-search"
+          class="sidebar-search"
+          type="search"
+          placeholder="Search chats..."
+          aria-label="Search chats"
+        />
+      </div>
       <div class="sidebar-body" id="sidebar-body"></div>
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <span id="user-avatar-badge" class="user-avatar-badge" aria-hidden="true">VJ</span>
+          <div class="user-info">
+            <span id="user-name-label" class="user-name">VJ User</span>
+            <span class="user-status">Signed in</span>
+          </div>
+        </div>
+        <button id="logout-btn" class="logout-btn" type="button" aria-label="Log out">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
+          Log out
+        </button>
+      </div>
     </aside>
     <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
@@ -1195,6 +1513,33 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
           </section>
 
+          <section id="lock-view" class="lock-view" aria-label="Locked conversation" hidden>
+            <div class="lock-card">
+              <span class="welcome-emblem" style="margin-bottom:0" aria-hidden="true">
+                <svg class="icon" style="width:24px;height:24px" viewBox="0 0 24 24">
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 018 0v4" />
+                </svg>
+              </span>
+              <h2 class="modal-title">This chat is locked</h2>
+              <p class="modal-desc">Enter your PIN to view and continue this conversation.</p>
+              <form id="unlock-form" class="lock-form" novalidate>
+                <input
+                  id="unlock-pin-input"
+                  class="field-input"
+                  type="password"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="Enter PIN"
+                  aria-label="Unlock PIN"
+                />
+                <div id="unlock-error" class="field-error" role="alert"></div>
+                <button class="primary-btn" type="submit">Unlock chat</button>
+              </form>
+              <button id="lock-new-chat-btn" class="secondary-btn" type="button">Start a new chat instead</button>
+            </div>
+          </section>
+
           <div
             id="message-list"
             class="message-list"
@@ -1206,7 +1551,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </div>
       </main>
 
-      <div class="composer-dock">
+      <div id="composer-dock" class="composer-dock">
         <button
           id="scroll-bottom-btn"
           class="scroll-bottom-btn"
@@ -1261,6 +1606,45 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- Modal for Set PIN / Rename Chat -->
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <form id="modal-form" class="modal-card" novalidate>
+      <h2 id="modal-title" class="modal-title"></h2>
+      <p id="modal-desc" class="modal-desc"></p>
+      <input id="modal-input" class="field-input" autocomplete="off" />
+      <div id="modal-error" class="field-error" role="alert"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel-btn" class="secondary-btn" type="button">Cancel</button>
+        <button id="modal-submit-btn" class="primary-btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Sign-in Overlay after Logout -->
+  <div id="auth-overlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+    <form id="auth-form" class="modal-card" novalidate>
+      <div class="brand" style="justify-content:center">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+          </svg>
+        </span>
+      </div>
+      <h2 id="auth-title" class="modal-title" style="text-align:center">Sign in to Chat VJ</h2>
+      <p class="modal-desc" style="text-align:center">You logged out. Enter your name to resume your session.</p>
+      <input
+        id="auth-name-input"
+        class="field-input"
+        type="text"
+        placeholder="Your name (e.g. Vijay)"
+        aria-label="Your name"
+        required
+      />
+      <div id="auth-error" class="field-error" role="alert"></div>
+      <button class="primary-btn" type="submit">Continue to Chat VJ</button>
+    </form>
+  </div>
+
   <script>
     /* ========================================================================
        1. IN-MEMORY STATE (No localStorage)
@@ -1269,6 +1653,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
       id: "t1",
       group: "Today",
       title: "New conversation",
+      locked: false,
+      unlocked: true,
       messages: [],
     };
 
@@ -1279,6 +1665,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
       isOffline: !navigator.onLine,
       clearConfirmTimer: null,
       clearConfirming: false,
+      searchQuery: "",
+      lockPin: null,
+      user: { name: "VJ User" },
+      loggedOut: false,
+      modalContext: null,
       threads: [initialThread],
       activeThreadId: initialThread.id,
       messages: initialThread.messages,
@@ -1296,6 +1687,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
       sidebarToggle: document.getElementById("sidebar-toggle-btn"),
       sidebarClose: document.getElementById("sidebar-close-btn"),
       sidebarNew: document.getElementById("sidebar-new-btn"),
+      sidebarSearch: document.getElementById("sidebar-search"),
+      userAvatarBadge: document.getElementById("user-avatar-badge"),
+      userNameLabel: document.getElementById("user-name-label"),
+      logoutBtn: document.getElementById("logout-btn"),
       themeToggle: document.getElementById("theme-toggle-btn"),
       themeIcon: document.getElementById("theme-icon"),
       clearBtn: document.getElementById("clear-chat-btn"),
@@ -1303,7 +1698,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       offlineBanner: document.getElementById("offline-banner"),
       chatScroll: document.getElementById("chat-scroll"),
       welcomeView: document.getElementById("welcome-view"),
+      lockView: document.getElementById("lock-view"),
+      unlockForm: document.getElementById("unlock-form"),
+      unlockPinInput: document.getElementById("unlock-pin-input"),
+      unlockError: document.getElementById("unlock-error"),
+      lockNewChatBtn: document.getElementById("lock-new-chat-btn"),
       messageList: document.getElementById("message-list"),
+      composerDock: document.getElementById("composer-dock"),
       scrollBottomBtn: document.getElementById("scroll-bottom-btn"),
       composerForm: document.getElementById("composer-form"),
       composerBox: document.getElementById("composer-box"),
@@ -1313,6 +1714,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
       sendBtn: document.getElementById("send-btn"),
       attachBtn: document.getElementById("attach-btn"),
       toast: document.getElementById("composer-toast"),
+      modalBackdrop: document.getElementById("modal-backdrop"),
+      modalForm: document.getElementById("modal-form"),
+      modalTitle: document.getElementById("modal-title"),
+      modalDesc: document.getElementById("modal-desc"),
+      modalInput: document.getElementById("modal-input"),
+      modalError: document.getElementById("modal-error"),
+      modalCancelBtn: document.getElementById("modal-cancel-btn"),
+      modalSubmitBtn: document.getElementById("modal-submit-btn"),
+      authOverlay: document.getElementById("auth-overlay"),
+      authForm: document.getElementById("auth-form"),
+      authNameInput: document.getElementById("auth-name-input"),
+      authError: document.getElementById("auth-error"),
     };
 
     const ICONS = {
@@ -1326,6 +1739,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
       regen: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0115.3-6.3L21 8M21 3v5h-5M21 12a9 9 0 01-15.3 6.3L3 16M3 21v-5h5"/></svg>',
       alert: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
       close: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+      lock: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>',
+      unlock: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.8-1"/></svg>',
+      edit: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>',
+      trash: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
     };
 
     /* ========================================================================
@@ -1532,24 +1949,95 @@ HTML_PAGE = r"""<!DOCTYPE html>
       el.sidebarBackdrop.classList.toggle("is-visible", open && isOverlay);
     }
 
+    function renderUserFooter() {
+      const name = (state.user.name || "VJ User").trim();
+      const parts = name.split(/\s+/).filter(Boolean);
+      const initials = parts.length >= 2
+        ? (parts[0][0] + parts[1][0]).toUpperCase()
+        : name.slice(0, 2).toUpperCase();
+      el.userAvatarBadge.textContent = initials || "VJ";
+      el.userNameLabel.textContent = name;
+      el.authOverlay.hidden = !state.loggedOut;
+    }
+
+    function openModal(mode, threadId) {
+      const thread = state.threads.find((t) => t.id === threadId);
+      if (!thread) return;
+      state.modalContext = { mode, threadId };
+      el.modalError.textContent = "";
+
+      if (mode === "set-pin") {
+        el.modalTitle.textContent = "Set Chat Lock PIN";
+        el.modalDesc.textContent = "Create a 4–6 digit PIN to lock and unlock private chats.";
+        el.modalInput.type = "password";
+        el.modalInput.inputMode = "numeric";
+        el.modalInput.maxLength = 6;
+        el.modalInput.placeholder = "Enter 4–6 digit PIN";
+        el.modalInput.value = "";
+        el.modalSubmitBtn.textContent = "Lock chat";
+      } else {
+        el.modalTitle.textContent = "Rename chat";
+        el.modalDesc.textContent = "Give this conversation a clear title.";
+        el.modalInput.type = "text";
+        el.modalInput.inputMode = "text";
+        el.modalInput.maxLength = 60;
+        el.modalInput.placeholder = "Conversation title";
+        el.modalInput.value = thread.title;
+        el.modalSubmitBtn.textContent = "Save";
+      }
+
+      el.modalBackdrop.hidden = false;
+      setTimeout(() => el.modalInput.focus(), 20);
+    }
+
+    function closeModal() {
+      state.modalContext = null;
+      el.modalBackdrop.hidden = true;
+      el.modalError.textContent = "";
+    }
+
     function renderSidebar() {
-      if (!state.threads.length) {
-        el.sidebarBody.innerHTML = `<div class="history-empty">No conversation history yet.</div>`;
+      const query = state.searchQuery.trim().toLowerCase();
+      const filtered = query
+        ? state.threads.filter((t) => t.title.toLowerCase().includes(query))
+        : state.threads;
+
+      if (!filtered.length) {
+        el.sidebarBody.innerHTML = `<div class="history-empty">${
+          query ? "No matching chats found." : "No conversation history yet."
+        }</div>`;
         return;
       }
+
       const groups = {};
-      for (const t of state.threads) {
+      for (const t of filtered) {
         (groups[t.group] ||= []).push(t);
       }
+
       el.sidebarBody.innerHTML = Object.entries(groups)
         .map(([group, items]) => {
           const lis = items
-            .map(
-              (item) =>
-                `<li><button type="button" class="history-item ${
-                  item.id === state.activeThreadId ? "is-active" : ""
-                }" data-thread-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button></li>`
-            )
+            .map((item) => {
+              const isActive = item.id === state.activeThreadId;
+              const lockBadge = item.locked
+                ? `<span class="history-lock-icon" title="${item.unlocked ? "Unlocked (click lock to re-lock)" : "Locked chat"}">${ICONS.lock}</span>`
+                : "";
+              const lockTitle = item.locked ? (item.unlocked ? "Re-lock chat" : "Unlock chat") : "Lock chat";
+              const lockIcon = item.locked && !item.unlocked ? ICONS.unlock : ICONS.lock;
+              return `
+                <li class="history-row ${isActive ? "is-active" : ""}">
+                  <button type="button" class="history-item" data-thread-id="${escapeHtml(item.id)}">
+                    ${lockBadge}
+                    <span class="history-title">${escapeHtml(item.title)}</span>
+                  </button>
+                  <div class="history-actions">
+                    <button type="button" class="history-action-btn" data-action="lock" data-thread-id="${escapeHtml(item.id)}" aria-label="${lockTitle}" title="${lockTitle}">${lockIcon}</button>
+                    <button type="button" class="history-action-btn" data-action="rename" data-thread-id="${escapeHtml(item.id)}" aria-label="Rename chat" title="Rename">${ICONS.edit}</button>
+                    <button type="button" class="history-action-btn is-danger" data-action="delete" data-thread-id="${escapeHtml(item.id)}" aria-label="Delete chat" title="Delete">${ICONS.trash}</button>
+                  </div>
+                </li>
+              `;
+            })
             .join("");
           return `<div class="sidebar-group-label">${escapeHtml(group)}</div><ul class="history-list">${lis}</ul>`;
         })
@@ -1746,6 +2234,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     function renderMessages() {
+      const thread = getActiveThread();
+      const isLocked = Boolean(thread && thread.locked && !thread.unlocked);
+
+      if (isLocked) {
+        el.welcomeView.style.display = "none";
+        el.messageList.innerHTML = "";
+        el.lockView.hidden = false;
+        el.composerDock.style.display = "none";
+        el.unlockError.textContent = "";
+        el.unlockPinInput.value = "";
+        return;
+      }
+
+      el.lockView.hidden = true;
+      el.composerDock.style.display = "block";
+
       const hasMessages = state.messages.length > 0;
       el.welcomeView.style.display = hasMessages ? "none" : "flex";
       el.messageList.innerHTML = "";
@@ -1898,6 +2402,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         id: `t${Date.now()}`,
         group: "Today",
         title: "New conversation",
+        locked: false,
+        unlocked: true,
         messages: [],
       };
       state.threads.unshift(thread);
@@ -1910,6 +2416,48 @@ HTML_PAGE = r"""<!DOCTYPE html>
       updateComposerControls();
       el.composerInput.focus();
       if (window.innerWidth < 1024) setSidebarOpen(false);
+    }
+
+    function toggleThreadLock(threadId) {
+      const thread = state.threads.find((t) => t.id === threadId);
+      if (!thread) return;
+
+      if (!thread.locked) {
+        if (!state.lockPin) {
+          openModal("set-pin", threadId);
+          return;
+        }
+        thread.locked = true;
+        thread.unlocked = false;
+        showToast("Chat locked");
+      } else if (thread.unlocked) {
+        thread.unlocked = false;
+        showToast("Chat re-locked");
+      } else {
+        state.activeThreadId = thread.id;
+        state.messages = thread.messages;
+      }
+
+      renderSidebar();
+      renderMessages();
+      if (thread.locked && !thread.unlocked && thread.id === state.activeThreadId) {
+        el.unlockPinInput.focus();
+      }
+    }
+
+    function deleteThread(threadId) {
+      if (state.threads.length === 1) {
+        clearConversation(true);
+        return;
+      }
+      state.threads = state.threads.filter((t) => t.id !== threadId);
+      if (state.activeThreadId === threadId) {
+        const next = state.threads[0];
+        state.activeThreadId = next.id;
+        state.messages = next.messages;
+      }
+      renderSidebar();
+      renderMessages();
     }
 
     /* ========================================================================
@@ -1954,8 +2502,24 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     el.clearBtn.addEventListener("click", () => clearConversation(false));
     el.sidebarNew.addEventListener("click", startNewThread);
+    el.lockNewChatBtn.addEventListener("click", startNewThread);
+
+    el.sidebarSearch.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      renderSidebar();
+    });
 
     el.sidebarBody.addEventListener("click", (e) => {
+      const actionBtn = e.target.closest(".history-action-btn");
+      if (actionBtn) {
+        if (state.isGenerating) return;
+        const { action, threadId } = actionBtn.dataset;
+        if (action === "lock") toggleThreadLock(threadId);
+        else if (action === "rename") openModal("rename", threadId);
+        else if (action === "delete") deleteThread(threadId);
+        return;
+      }
+
       const item = e.target.closest(".history-item");
       if (!item || state.isGenerating) return;
       const thread = state.threads.find((t) => t.id === item.dataset.threadId);
@@ -1965,7 +2529,90 @@ HTML_PAGE = r"""<!DOCTYPE html>
       state.messages = thread.messages;
       renderSidebar();
       renderMessages();
+      if (thread.locked && !thread.unlocked) {
+        el.unlockPinInput.focus();
+      }
       if (window.innerWidth < 1024) setSidebarOpen(false);
+    });
+
+    el.unlockForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const thread = getActiveThread();
+      if (!thread) return;
+      const entered = el.unlockPinInput.value.trim();
+      if (entered !== state.lockPin) {
+        el.unlockError.textContent = "Incorrect PIN. Try again.";
+        el.unlockPinInput.select();
+        return;
+      }
+      thread.unlocked = true;
+      renderSidebar();
+      renderMessages();
+      el.composerInput.focus();
+    });
+
+    el.modalCancelBtn.addEventListener("click", closeModal);
+    el.modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === el.modalBackdrop) closeModal();
+    });
+
+    el.modalForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!state.modalContext) return;
+      const { mode, threadId } = state.modalContext;
+      const thread = state.threads.find((t) => t.id === threadId);
+      const val = el.modalInput.value.trim();
+
+      if (mode === "set-pin") {
+        if (!/^\d{4,6}$/.test(val)) {
+          el.modalError.textContent = "Please enter a 4 to 6 digit numeric PIN.";
+          return;
+        }
+        state.lockPin = val;
+        if (thread) {
+          thread.locked = true;
+          thread.unlocked = false;
+        }
+        closeModal();
+        renderSidebar();
+        renderMessages();
+        showToast("Chat locked with PIN");
+      } else if (mode === "rename") {
+        if (!val) {
+          el.modalError.textContent = "Title cannot be empty.";
+          return;
+        }
+        if (thread) thread.title = val;
+        closeModal();
+        renderSidebar();
+      }
+    });
+
+    el.logoutBtn.addEventListener("click", () => {
+      state.loggedOut = true;
+      state.threads.forEach((t) => {
+        if (t.locked) t.unlocked = false;
+      });
+      renderSidebar();
+      renderMessages();
+      renderUserFooter();
+      el.authNameInput.value = state.user.name;
+      el.authError.textContent = "";
+      setTimeout(() => el.authNameInput.focus(), 20);
+    });
+
+    el.authForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = el.authNameInput.value.trim();
+      if (!name) {
+        el.authError.textContent = "Please enter your name.";
+        return;
+      }
+      state.user.name = name;
+      state.loggedOut = false;
+      renderUserFooter();
+      renderMessages();
+      el.composerInput.focus();
     });
 
     el.sidebarToggle.addEventListener("click", () => setSidebarOpen(!state.sidebarOpen));
@@ -2021,6 +2668,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        closeModal();
         resetClearConfirm();
         if (window.innerWidth < 1024 && state.sidebarOpen) setSidebarOpen(false);
       }
@@ -2038,6 +2686,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     applyTheme("dark");
     setSidebarOpen(state.sidebarOpen);
+    renderUserFooter();
     renderSidebar();
     updateComposerControls();
   </script>
