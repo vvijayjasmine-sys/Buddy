@@ -26,7 +26,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>My AI Chatbot</title>
+  <title>Chat VJ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -1022,7 +1022,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
               </svg>
             </span>
             <div class="brand-meta">
-              <h1 class="brand-title">My AI Chatbot</h1>
+              <h1 class="brand-title">Chat VJ</h1>
               <span class="model-pill">
                 <span class="model-pill-dot" aria-hidden="true"></span>
                 Powered by Gemini
