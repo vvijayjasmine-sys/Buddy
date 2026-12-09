@@ -1,6 +1,8 @@
+import base64
 import os
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 from starlette.applications import Starlette
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
@@ -574,6 +576,24 @@ HTML_PAGE = r"""<!DOCTYPE html>
       white-space: pre-wrap;
       word-break: break-word;
       box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .user-images {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .user-image-thumb {
+      max-width: 220px;
+      max-height: 220px;
+      border-radius: var(--radius-sm);
+      object-fit: cover;
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.22);
     }
 
     .assistant-turn {
@@ -850,7 +870,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     .composer-box {
       display: flex;
-      align-items: flex-end;
+      flex-direction: column;
       gap: var(--space-2);
       padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
       border-radius: var(--radius-xl);
@@ -861,9 +881,59 @@ HTML_PAGE = r"""<!DOCTYPE html>
                   box-shadow var(--duration-fast) var(--ease-out);
     }
 
-    .composer-box:focus-within {
+    .composer-box:focus-within,
+    .composer-box.is-dragover {
       border-color: var(--accent);
       box-shadow: var(--shadow-lg), 0 0 0 3px var(--accent-soft);
+    }
+
+    .attachment-strip {
+      display: none;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-1) 0;
+    }
+
+    .attachment-strip.has-items { display: flex; }
+
+    .attachment-chip {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+    }
+
+    .attachment-chip img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .attachment-remove {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.85);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .attachment-remove .icon { width: 12px; height: 12px; }
+
+    .composer-row {
+      display: flex;
+      align-items: flex-end;
+      gap: var(--space-2);
+      width: 100%;
     }
 
     .composer-textarea {
@@ -1132,34 +1202,38 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </button>
 
         <form id="composer-form" class="composer-inner" novalidate>
-          <div class="composer-box">
-            <button
-              id="attach-btn"
-              class="icon-btn"
-              type="button"
-              aria-label="Attach file (UI preview)"
-              title="Attach file"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M21.4 11.1l-9.2 9.2a5 5 0 01-7.1-7.1l9.2-9.2a3.3 3.3 0 014.7 4.7l-9.2 9.2a1.7 1.7 0 01-2.4-2.4l8.5-8.5" />
-              </svg>
-            </button>
+          <input id="file-input" type="file" accept="image/*" multiple hidden />
+          <div id="composer-box" class="composer-box">
+            <div id="attachment-strip" class="attachment-strip" aria-label="Selected images"></div>
+            <div class="composer-row">
+              <button
+                id="attach-btn"
+                class="icon-btn"
+                type="button"
+                aria-label="Upload image"
+                title="Upload image"
+              >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21.4 11.1l-9.2 9.2a5 5 0 01-7.1-7.1l9.2-9.2a3.3 3.3 0 014.7 4.7l-9.2 9.2a1.7 1.7 0 01-2.4-2.4l8.5-8.5" />
+                </svg>
+              </button>
 
-            <textarea
-              id="composer-input"
-              class="composer-textarea"
-              rows="1"
-              placeholder="Ask me anything..."
-              aria-label="Message input"
-            ></textarea>
+              <textarea
+                id="composer-input"
+                class="composer-textarea"
+                rows="1"
+                placeholder="Ask me anything or attach an image..."
+                aria-label="Message input"
+              ></textarea>
 
-            <button
-              id="send-btn"
-              class="send-btn"
-              type="submit"
-              aria-label="Send message"
-              disabled
-            ></button>
+              <button
+                id="send-btn"
+                class="send-btn"
+                type="submit"
+                aria-label="Send message"
+                disabled
+              ></button>
+            </div>
           </div>
           <div class="composer-footer">
             <span>Enter to send, Shift+Enter for new line</span>
@@ -1191,6 +1265,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       threads: [initialThread],
       activeThreadId: initialThread.id,
       messages: initialThread.messages,
+      attachments: [],
     };
 
     /* ========================================================================
@@ -1214,6 +1289,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       messageList: document.getElementById("message-list"),
       scrollBottomBtn: document.getElementById("scroll-bottom-btn"),
       composerForm: document.getElementById("composer-form"),
+      composerBox: document.getElementById("composer-box"),
+      fileInput: document.getElementById("file-input"),
+      attachmentStrip: document.getElementById("attachment-strip"),
       composerInput: document.getElementById("composer-input"),
       sendBtn: document.getElementById("send-btn"),
       attachBtn: document.getElementById("attach-btn"),
@@ -1230,6 +1308,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       check: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
       regen: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0115.3-6.3L21 8M21 3v5h-5M21 12a9 9 0 01-15.3 6.3L3 16M3 21v-5h5"/></svg>',
       alert: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
+      close: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>',
     };
 
     /* ========================================================================
@@ -1375,8 +1454,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
        ======================================================================== */
     async function generateBotReply(conversationHistory) {
       const payloadMessages = conversationHistory
-        .filter((m) => m.role === "user" || (m.role === "assistant" && m.status !== "error" && m.content))
-        .map((m) => ({ role: m.role, content: m.content }));
+        .filter((m) => m.role === "user" || (m.role === "assistant" && m.status !== "error" && (m.content || (m.images && m.images.length))))
+        .map((m) => ({
+          role: m.role,
+          content: m.content || "",
+          images: (m.images || []).map((img) => ({ mimeType: img.mimeType, data: img.data })),
+        }));
 
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -1456,10 +1539,97 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .join("");
     }
 
+    function renderAttachments() {
+      el.attachmentStrip.classList.toggle("has-items", state.attachments.length > 0);
+      el.attachmentStrip.innerHTML = state.attachments
+        .map(
+          (att) => `
+            <div class="attachment-chip" title="${escapeHtml(att.name)}">
+              <img src="${att.previewUrl}" alt="${escapeHtml(att.name)}" />
+              <button
+                type="button"
+                class="attachment-remove"
+                data-att-id="${escapeHtml(att.id)}"
+                aria-label="Remove ${escapeHtml(att.name)}"
+              >${ICONS.close}</button>
+            </div>
+          `
+        )
+        .join("");
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Failed to read image"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function compressImageDataUrl(dataUrl, mimeType, maxSide = 1400) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          if (scale === 1 && dataUrl.length < 700_000) {
+            resolve({ dataUrl, mimeType });
+            return;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const outMime = mimeType === "image/png" && dataUrl.length < 700_000 ? "image/png" : "image/jpeg";
+          resolve({ dataUrl: canvas.toDataURL(outMime, 0.85), mimeType: outMime });
+        };
+        img.onerror = () => resolve({ dataUrl, mimeType });
+        img.src = dataUrl;
+      });
+    }
+
+    async function handleSelectedFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length) {
+        showToast("Please select an image file");
+        return;
+      }
+
+      const remainingSlots = Math.max(0, 4 - state.attachments.length);
+      if (remainingSlots === 0) {
+        showToast("Maximum 4 images per message");
+        return;
+      }
+
+      for (const file of files.slice(0, remainingSlots)) {
+        try {
+          const rawUrl = await readFileAsDataUrl(file);
+          const { dataUrl, mimeType } = await compressImageDataUrl(rawUrl, file.type || "image/jpeg");
+          const base64Data = dataUrl.split(",")[1] || "";
+          if (!base64Data) continue;
+          state.attachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name || "image",
+            mimeType,
+            data: base64Data,
+            previewUrl: dataUrl,
+          });
+        } catch {
+          showToast(`Could not load ${file.name}`);
+        }
+      }
+
+      renderAttachments();
+      updateComposerControls();
+      el.composerInput.focus();
+    }
+
     function updateComposerControls() {
       const hasText = el.composerInput.value.trim().length > 0;
+      const hasImages = state.attachments.length > 0;
       el.sendBtn.innerHTML = state.isGenerating ? ICONS.spinner : ICONS.send;
-      el.sendBtn.disabled = state.isGenerating || state.isOffline || !hasText;
+      el.sendBtn.disabled = state.isGenerating || state.isOffline || (!hasText && !hasImages);
       el.sendBtn.setAttribute("aria-label", state.isGenerating ? "Generating reply" : "Send message");
       el.offlineBanner.classList.toggle("is-visible", state.isOffline);
     }
@@ -1483,8 +1653,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
     function createUserRow(msg) {
       const row = document.createElement("div");
       row.className = "message-row is-user";
+      const imagesHtml = (msg.images && msg.images.length)
+        ? `<div class="user-images">${msg.images
+            .map((img) => `<img class="user-image-thumb" src="${img.previewUrl}" alt="${escapeHtml(img.name || "Uploaded image")}" />`)
+            .join("")}</div>`
+        : "";
+      const textHtml = msg.content ? `<div>${escapeHtml(msg.content)}</div>` : "";
       row.innerHTML = `
-        <div class="user-bubble">${escapeHtml(msg.content)}</div>
+        <div class="user-bubble">${imagesHtml}${textHtml}</div>
         <div class="message-meta"><span class="timestamp">${formatTime(msg.time)}</span></div>
       `;
       return row;
@@ -1628,21 +1804,25 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     async function sendPrompt(rawText) {
       const text = rawText.trim();
-      if (!text || state.isGenerating || state.isOffline) return;
+      const images = [...state.attachments];
+      if ((!text && !images.length) || state.isGenerating || state.isOffline) return;
 
       const thread = getActiveThread();
       if (!thread) return;
 
       if (thread.messages.length === 0) {
-        thread.title = text.length > 36 ? text.slice(0, 36) + "…" : text;
+        const titleSeed = text || images[0]?.name || "Image prompt";
+        thread.title = titleSeed.length > 36 ? titleSeed.slice(0, 36) + "…" : titleSeed;
         renderSidebar();
       }
 
-      thread.messages.push({ role: "user", content: text, time: new Date() });
+      thread.messages.push({ role: "user", content: text, images, time: new Date() });
       const assistantIdx =
         thread.messages.push({ role: "assistant", status: "loading", content: "", time: new Date() }) - 1;
 
       el.composerInput.value = "";
+      state.attachments = [];
+      renderAttachments();
       autoGrowTextarea();
       renderMessages();
       await runGenerationForIndex(assistantIdx, thread.id);
@@ -1685,7 +1865,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       thread.messages = [];
       thread.title = "New conversation";
       state.messages = thread.messages;
+      state.attachments = [];
       state.isGenerating = false;
+      renderAttachments();
       renderSidebar();
       renderMessages();
       updateComposerControls();
@@ -1704,6 +1886,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
       state.threads.unshift(thread);
       state.activeThreadId = thread.id;
       state.messages = thread.messages;
+      state.attachments = [];
+      renderAttachments();
       renderSidebar();
       renderMessages();
       updateComposerControls();
@@ -1771,7 +1955,50 @@ HTML_PAGE = r"""<!DOCTYPE html>
     el.sidebarClose.addEventListener("click", () => setSidebarOpen(false));
     el.sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
 
-    el.attachBtn.addEventListener("click", () => showToast("File upload UI preview"));
+    el.attachBtn.addEventListener("click", () => el.fileInput.click());
+
+    el.fileInput.addEventListener("change", async (e) => {
+      await handleSelectedFiles(e.target.files);
+      el.fileInput.value = "";
+    });
+
+    el.attachmentStrip.addEventListener("click", (e) => {
+      const btn = e.target.closest(".attachment-remove");
+      if (!btn) return;
+      state.attachments = state.attachments.filter((a) => a.id !== btn.dataset.attId);
+      renderAttachments();
+      updateComposerControls();
+    });
+
+    el.composerInput.addEventListener("paste", async (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageFiles = items
+        .filter((item) => item.type.startsWith("image/"))
+        .map((item) => item.getAsFile())
+        .filter(Boolean);
+      if (imageFiles.length) {
+        e.preventDefault();
+        await handleSelectedFiles(imageFiles);
+      }
+    });
+
+    el.composerBox.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      el.composerBox.classList.add("is-dragover");
+    });
+
+    el.composerBox.addEventListener("dragleave", () => {
+      el.composerBox.classList.remove("is-dragover");
+    });
+
+    el.composerBox.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      el.composerBox.classList.remove("is-dragover");
+      if (e.dataTransfer?.files?.length) {
+        await handleSelectedFiles(e.dataTransfer.files);
+      }
+    });
+
     el.chatScroll.addEventListener("scroll", updateScrollButton);
     el.scrollBottomBtn.addEventListener("click", scrollToBottom);
 
@@ -1828,10 +2055,34 @@ async def chat(request):
         if not isinstance(message, dict):
             continue
         content = str(message.get("content", "")).strip()
-        if not content:
+        raw_images = message.get("images") or []
+        parts = []
+
+        if content:
+            parts.append(types.Part.from_text(text=content))
+
+        if isinstance(raw_images, list):
+            for img in raw_images[:4]:
+                if not isinstance(img, dict):
+                    continue
+                mime_type = str(img.get("mimeType", "")).strip()
+                b64_data = str(img.get("data", "")).strip()
+                if not mime_type.startswith("image/") or not b64_data:
+                    continue
+                try:
+                    raw_bytes = base64.b64decode(b64_data)
+                except Exception:
+                    return JSONResponse({"error": "Invalid image encoding."}, status_code=400)
+                parts.append(types.Part.from_bytes(data=raw_bytes, mime_type=mime_type))
+
+        if not parts:
             continue
+
+        if not content and len(parts) > 0:
+            parts.insert(0, types.Part.from_text(text="Analyze the attached image."))
+
         role = "user" if message.get("role") == "user" else "model"
-        contents.append({"role": role, "parts": [{"text": content}]})
+        contents.append(types.Content(role=role, parts=parts))
 
     if not contents:
         return JSONResponse({"error": "No valid messages provided."}, status_code=400)
