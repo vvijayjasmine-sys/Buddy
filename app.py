@@ -284,6 +284,35 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .sidebar-search::placeholder { color: var(--text-muted); }
     .sidebar-search:focus { border-color: var(--accent); }
 
+    .sidebar-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin: var(--space-2) var(--space-3) 0;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .sidebar-tab-btn {
+      height: 28px;
+      border-radius: 6px;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .sidebar-tab-btn.is-active {
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
     .sidebar-body {
       flex: 1;
       overflow-y: auto;
@@ -598,6 +627,62 @@ HTML_PAGE = r"""<!DOCTYPE html>
       margin-top: var(--space-1);
     }
 
+    .clear-options {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .clear-option-btn {
+      width: 100%;
+      text-align: left;
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+    }
+
+    .clear-option-btn:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, var(--surface-elevated));
+    }
+
+    .clear-option-btn.is-primary {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      background: var(--accent-soft);
+    }
+
+    .clear-option-btn.is-danger:hover {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .clear-option-btn .icon {
+      margin-top: 2px;
+      color: var(--accent);
+    }
+
+    .clear-option-btn.is-danger .icon {
+      color: var(--error);
+    }
+
+    .clear-option-title {
+      display: block;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .clear-option-desc {
+      display: block;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
     .history-empty {
       padding: var(--space-6) var(--space-3);
       text-align: center;
@@ -740,6 +825,45 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     .clear-btn-label { display: none; }
+
+    .temp-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: 500;
+    }
+
+    .temp-btn:hover {
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+    }
+
+    .temp-btn.is-active {
+      border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .temp-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: 6px var(--space-4);
+      background: var(--accent-soft);
+      border-bottom: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: 500;
+    }
+
+    .temp-banner.is-visible { display: flex; }
 
     .offline-banner {
       display: none;
@@ -1383,6 +1507,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
           aria-label="Search chats"
         />
       </div>
+      <div class="sidebar-tabs" role="tablist" aria-label="Chat folders">
+        <button id="tab-chats" class="sidebar-tab-btn is-active" type="button" role="tab" aria-selected="true">Chats</button>
+        <button id="tab-saved" class="sidebar-tab-btn" type="button" role="tab" aria-selected="false">Saved (0)</button>
+      </div>
       <div class="sidebar-body" id="sidebar-body"></div>
       <div class="sidebar-footer">
         <div class="user-profile">
@@ -1437,11 +1565,25 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </div>
 
         <div class="header-right">
+          <button
+            id="temp-chat-btn"
+            class="temp-btn"
+            type="button"
+            aria-pressed="false"
+            aria-label="Toggle temporary chat"
+            title="Temporary chat (won't save to history)"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3a9 9 0 018.5 6M20.5 15A9 9 0 0112 21l-5 1 1-4a9 9 0 01-4.5-7.8A9 9 0 0112 3" stroke-dasharray="3 3" />
+            </svg>
+            <span class="clear-btn-label">Temp</span>
+          </button>
+
           <button id="theme-toggle-btn" class="icon-btn" type="button" aria-label="Switch to light theme">
             <svg id="theme-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
           </button>
 
-          <button id="clear-chat-btn" class="clear-btn" type="button" aria-label="Clear chat">
+          <button id="clear-chat-btn" class="clear-btn" type="button" aria-label="Clear and save chat">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
             </svg>
@@ -1449,6 +1591,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
           </button>
         </div>
       </header>
+
+      <div id="temp-banner" class="temp-banner" role="status" aria-live="polite">
+        Temporary Chat is active — messages won't be saved to history.
+      </div>
 
       <div id="offline-banner" class="offline-banner" role="status" aria-live="polite">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1606,6 +1752,49 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- Modal for Clear & Save Options (ChatGPT-style Archive / Export / Delete) -->
+  <div id="clear-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title" hidden>
+    <div class="modal-card">
+      <h2 id="clear-modal-title" class="modal-title">Clear or save this chat?</h2>
+      <p class="modal-desc">Choose whether to archive this conversation to Saved Chats, download it, or clear it permanently.</p>
+      <div class="clear-options">
+        <button id="clear-archive-btn" class="clear-option-btn is-primary" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="4" rx="1" />
+            <path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M10 12h4" />
+          </svg>
+          <span>
+            <span class="clear-option-title">Save to Archive &amp; Start Fresh</span>
+            <span class="clear-option-desc">Moves this chat into Saved in your sidebar and clears the screen.</span>
+          </span>
+        </button>
+
+        <button id="clear-export-btn" class="clear-option-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12M7 10l5 5 5-5M5 20h14" />
+          </svg>
+          <span>
+            <span class="clear-option-title">Download (.md) &amp; Clear</span>
+            <span class="clear-option-desc">Saves a Markdown copy to your device, then clears this chat.</span>
+          </span>
+        </button>
+
+        <button id="clear-delete-btn" class="clear-option-btn is-danger" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+          </svg>
+          <span>
+            <span class="clear-option-title">Clear Permanently</span>
+            <span class="clear-option-desc">Deletes all messages from this chat without saving.</span>
+          </span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button id="clear-modal-cancel" class="secondary-btn" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal for Set PIN / Rename Chat -->
   <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
     <form id="modal-form" class="modal-card" novalidate>
@@ -1647,20 +1836,38 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
   <script>
     /* ========================================================================
-       1. IN-MEMORY STATE (No localStorage)
+       1. STATE & PERSISTENCE (Saved Chats, Archive, Temp Chat, Theme, PIN)
        ======================================================================== */
-    const initialThread = {
-      id: "t1",
-      group: "Today",
-      title: "New conversation",
-      locked: false,
-      unlocked: true,
-      messages: [],
-    };
+    const STORAGE_KEY = "chat_vj_state_v1";
+
+    function createEmptyThread() {
+      return {
+        id: `t${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        group: "Today",
+        title: "New conversation",
+        archived: false,
+        locked: false,
+        unlocked: true,
+        messages: [],
+      };
+    }
+
+    const initialThread = createEmptyThread();
 
     const state = {
       theme: "dark",
       sidebarOpen: window.innerWidth >= 1024,
+      sidebarTab: "chats",
+      isTempChat: false,
+      tempThread: {
+        id: "temp_session",
+        group: "Temporary",
+        title: "Temporary chat",
+        archived: false,
+        locked: false,
+        unlocked: true,
+        messages: [],
+      },
       isGenerating: false,
       isOffline: !navigator.onLine,
       clearConfirmTimer: null,
@@ -1676,6 +1883,113 @@ HTML_PAGE = r"""<!DOCTYPE html>
       attachments: [],
     };
 
+    function saveState() {
+      try {
+        const serializableThreads = state.threads.map((t) => ({
+          id: t.id,
+          group: t.group,
+          title: t.title,
+          archived: Boolean(t.archived),
+          locked: Boolean(t.locked),
+          messages: (t.messages || [])
+            .filter((m) => m.status !== "loading")
+            .map((m) => ({
+              role: m.role,
+              content: m.content || "",
+              status: m.status || "done",
+              error: m.error || "",
+              time: (m.time instanceof Date ? m.time : new Date()).toISOString(),
+              images: (m.images || []).slice(0, 2).map((img) => ({
+                name: img.name || "image",
+                mimeType: img.mimeType,
+                data: img.data,
+                previewUrl: img.previewUrl,
+              })),
+            })),
+        }));
+
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            theme: state.theme,
+            lockPin: state.lockPin,
+            user: state.user,
+            activeThreadId: state.activeThreadId,
+            threads: serializableThreads,
+          })
+        );
+      } catch {
+        // Fallback: save metadata & text without large image blobs if storage quota is tight
+        try {
+          const compactThreads = state.threads.map((t) => ({
+            id: t.id,
+            group: t.group,
+            title: t.title,
+            archived: Boolean(t.archived),
+            locked: Boolean(t.locked),
+            messages: (t.messages || [])
+              .filter((m) => m.status !== "loading")
+              .map((m) => ({
+                role: m.role,
+                content: m.content || "",
+                status: m.status || "done",
+                error: m.error || "",
+                time: (m.time instanceof Date ? m.time : new Date()).toISOString(),
+              })),
+          }));
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              theme: state.theme,
+              lockPin: state.lockPin,
+              user: state.user,
+              activeThreadId: state.activeThreadId,
+              threads: compactThreads,
+            })
+          );
+        } catch {
+          // Ignore if storage is disabled
+        }
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.theme === "light" || parsed.theme === "dark") state.theme = parsed.theme;
+        if (parsed.lockPin) state.lockPin = String(parsed.lockPin);
+        if (parsed.user?.name) state.user = { name: String(parsed.user.name) };
+        if (Array.isArray(parsed.threads) && parsed.threads.length) {
+          state.threads = parsed.threads.map((t) => ({
+            id: String(t.id),
+            group: String(t.group || "Today"),
+            title: String(t.title || "New conversation"),
+            archived: Boolean(t.archived),
+            locked: Boolean(t.locked),
+            unlocked: !t.locked,
+            messages: Array.isArray(t.messages)
+              ? t.messages.map((m) => ({
+                  role: m.role === "user" ? "user" : "assistant",
+                  content: String(m.content || ""),
+                  status: m.status || "done",
+                  error: m.error || "",
+                  time: m.time ? new Date(m.time) : new Date(),
+                  images: Array.isArray(m.images) ? m.images : [],
+                }))
+              : [],
+          }));
+          const activeExists = state.threads.some((t) => t.id === parsed.activeThreadId);
+          state.activeThreadId = activeExists ? parsed.activeThreadId : state.threads[0].id;
+          const active = state.threads.find((t) => t.id === state.activeThreadId) || state.threads[0];
+          state.messages = active.messages;
+        }
+      } catch {
+        // Ignore corrupted saved state
+      }
+    }
+
     /* ========================================================================
        2. DOM REFERENCES & INLINE SVG TEMPLATES
        ======================================================================== */
@@ -1688,13 +2002,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
       sidebarClose: document.getElementById("sidebar-close-btn"),
       sidebarNew: document.getElementById("sidebar-new-btn"),
       sidebarSearch: document.getElementById("sidebar-search"),
+      tabChats: document.getElementById("tab-chats"),
+      tabSaved: document.getElementById("tab-saved"),
       userAvatarBadge: document.getElementById("user-avatar-badge"),
       userNameLabel: document.getElementById("user-name-label"),
       logoutBtn: document.getElementById("logout-btn"),
+      tempChatBtn: document.getElementById("temp-chat-btn"),
+      tempBanner: document.getElementById("temp-banner"),
       themeToggle: document.getElementById("theme-toggle-btn"),
       themeIcon: document.getElementById("theme-icon"),
       clearBtn: document.getElementById("clear-chat-btn"),
       clearLabel: document.getElementById("clear-btn-label"),
+      clearModalBackdrop: document.getElementById("clear-modal-backdrop"),
+      clearArchiveBtn: document.getElementById("clear-archive-btn"),
+      clearExportBtn: document.getElementById("clear-export-btn"),
+      clearDeleteBtn: document.getElementById("clear-delete-btn"),
+      clearModalCancel: document.getElementById("clear-modal-cancel"),
       offlineBanner: document.getElementById("offline-banner"),
       chatScroll: document.getElementById("chat-scroll"),
       welcomeView: document.getElementById("welcome-view"),
@@ -1743,6 +2066,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       unlock: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.8-1"/></svg>',
       edit: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>',
       trash: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+      archive: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M10 12h4"/></svg>',
+      restore: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+      download: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
     };
 
     /* ========================================================================
@@ -1919,6 +2245,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
        5. UI RENDERING & INTERACTIONS
        ======================================================================== */
     function getActiveThread() {
+      if (state.isTempChat) return state.tempThread;
       return state.threads.find((t) => t.id === state.activeThreadId) || null;
     }
 
@@ -1997,33 +2324,51 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     function renderSidebar() {
+      const savedCount = state.threads.filter((t) => t.archived).length;
+      el.tabSaved.textContent = `Saved (${savedCount})`;
+      el.tabChats.classList.toggle("is-active", state.sidebarTab === "chats");
+      el.tabSaved.classList.toggle("is-active", state.sidebarTab === "saved");
+      el.tabChats.setAttribute("aria-selected", String(state.sidebarTab === "chats"));
+      el.tabSaved.setAttribute("aria-selected", String(state.sidebarTab === "saved"));
+
       const query = state.searchQuery.trim().toLowerCase();
+      const tabThreads = state.threads.filter((t) =>
+        state.sidebarTab === "saved" ? Boolean(t.archived) : !t.archived
+      );
       const filtered = query
-        ? state.threads.filter((t) => t.title.toLowerCase().includes(query))
-        : state.threads;
+        ? tabThreads.filter((t) => t.title.toLowerCase().includes(query))
+        : tabThreads;
 
       if (!filtered.length) {
-        el.sidebarBody.innerHTML = `<div class="history-empty">${
-          query ? "No matching chats found." : "No conversation history yet."
-        }</div>`;
+        const emptyMsg = query
+          ? "No matching chats found."
+          : state.sidebarTab === "saved"
+            ? "No saved chats yet. Use Clear chat -> Save to Archive."
+            : "No active chats yet.";
+        el.sidebarBody.innerHTML = `<div class="history-empty">${emptyMsg}</div>`;
         return;
       }
 
       const groups = {};
       for (const t of filtered) {
-        (groups[t.group] ||= []).push(t);
+        const grp = state.sidebarTab === "saved" ? "Saved Archive" : t.group;
+        (groups[grp] ||= []).push(t);
       }
 
       el.sidebarBody.innerHTML = Object.entries(groups)
         .map(([group, items]) => {
           const lis = items
             .map((item) => {
-              const isActive = item.id === state.activeThreadId;
+              const isActive = !state.isTempChat && item.id === state.activeThreadId;
               const lockBadge = item.locked
                 ? `<span class="history-lock-icon" title="${item.unlocked ? "Unlocked (click lock to re-lock)" : "Locked chat"}">${ICONS.lock}</span>`
                 : "";
               const lockTitle = item.locked ? (item.unlocked ? "Re-lock chat" : "Unlock chat") : "Lock chat";
               const lockIcon = item.locked && !item.unlocked ? ICONS.unlock : ICONS.lock;
+              const archiveAction = item.archived
+                ? `<button type="button" class="history-action-btn" data-action="restore" data-thread-id="${escapeHtml(item.id)}" aria-label="Restore to Chats" title="Restore to Chats">${ICONS.restore}</button>
+                   <button type="button" class="history-action-btn" data-action="export" data-thread-id="${escapeHtml(item.id)}" aria-label="Download Markdown" title="Download (.md)">${ICONS.download}</button>`
+                : `<button type="button" class="history-action-btn" data-action="archive" data-thread-id="${escapeHtml(item.id)}" aria-label="Save to Archive" title="Save to Archive">${ICONS.archive}</button>`;
               return `
                 <li class="history-row ${isActive ? "is-active" : ""}">
                   <button type="button" class="history-item" data-thread-id="${escapeHtml(item.id)}">
@@ -2032,6 +2377,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                   </button>
                   <div class="history-actions">
                     <button type="button" class="history-action-btn" data-action="lock" data-thread-id="${escapeHtml(item.id)}" aria-label="${lockTitle}" title="${lockTitle}">${lockIcon}</button>
+                    ${archiveAction}
                     <button type="button" class="history-action-btn" data-action="rename" data-thread-id="${escapeHtml(item.id)}" aria-label="Rename chat" title="Rename">${ICONS.edit}</button>
                     <button type="button" class="history-action-btn is-danger" data-action="delete" data-thread-id="${escapeHtml(item.id)}" aria-label="Delete chat" title="Delete">${ICONS.trash}</button>
                   </div>
@@ -2264,7 +2610,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     async function streamReplyIntoMessage(msgIndex, fullText, targetThreadId) {
-      const thread = state.threads.find((t) => t.id === targetThreadId);
+      const thread = targetThreadId === state.tempThread.id
+        ? state.tempThread
+        : state.threads.find((t) => t.id === targetThreadId);
       if (!thread || !thread.messages[msgIndex]) return;
 
       const msg = thread.messages[msgIndex];
@@ -2272,11 +2620,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
       msg.streaming = true;
       msg.content = "";
 
-      if (state.activeThreadId === targetThreadId) renderMessages();
+      const isCurrentView = state.isTempChat
+        ? targetThreadId === state.tempThread.id
+        : state.activeThreadId === targetThreadId;
+
+      if (isCurrentView) renderMessages();
 
       const words = fullText.split(/(\s+)/);
       for (let i = 0; i < words.length; i += 2) {
-        if (state.activeThreadId !== targetThreadId || !thread.messages[msgIndex]) break;
+        const stillSameView = state.isTempChat
+          ? targetThreadId === state.tempThread.id
+          : state.activeThreadId === targetThreadId;
+        if (!stillSameView || !thread.messages[msgIndex]) break;
         msg.content += words[i] + (words[i + 1] || "");
         const mdEl = el.messageList.children[msgIndex]?.querySelector(".markdown");
         if (mdEl) {
@@ -2289,14 +2644,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
       if (thread.messages[msgIndex]) {
         msg.content = fullText;
         msg.streaming = false;
-        if (state.activeThreadId === targetThreadId) renderMessages();
+        const stillSameView = state.isTempChat
+          ? targetThreadId === state.tempThread.id
+          : state.activeThreadId === targetThreadId;
+        if (stillSameView) renderMessages();
+        if (targetThreadId !== state.tempThread.id) saveState();
       }
     }
 
     async function runGenerationForIndex(assistantIdx, targetThreadId) {
       state.isGenerating = true;
       updateComposerControls();
-      const thread = state.threads.find((t) => t.id === targetThreadId);
+      const thread = targetThreadId === state.tempThread.id
+        ? state.tempThread
+        : state.threads.find((t) => t.id === targetThreadId);
 
       try {
         const context = (thread?.messages || [])
@@ -2314,7 +2675,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
             content: "",
             time: new Date(),
           };
-          if (state.activeThreadId === targetThreadId) renderMessages();
+          const isCurrentView = state.isTempChat
+            ? targetThreadId === state.tempThread.id
+            : state.activeThreadId === targetThreadId;
+          if (isCurrentView) renderMessages();
+          if (targetThreadId !== state.tempThread.id) saveState();
         }
       } finally {
         state.isGenerating = false;
@@ -2331,7 +2696,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       const thread = getActiveThread();
       if (!thread) return;
 
-      if (thread.messages.length === 0) {
+      if (!state.isTempChat && thread.messages.length === 0) {
         const titleSeed = text || images[0]?.name || "Image prompt";
         thread.title = titleSeed.length > 36 ? titleSeed.slice(0, 36) + "…" : titleSeed;
         renderSidebar();
@@ -2345,6 +2710,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       state.attachments = [];
       renderAttachments();
       autoGrowTextarea();
+      if (!state.isTempChat) saveState();
       renderMessages();
       await runGenerationForIndex(assistantIdx, thread.id);
     }
@@ -2368,26 +2734,122 @@ HTML_PAGE = r"""<!DOCTYPE html>
       el.clearBtn.setAttribute("aria-label", "Clear chat");
     }
 
-    function clearConversation(skipConfirm = false) {
+    function exportThreadMarkdown(thread) {
+      if (!thread || !thread.messages.length) {
+        showToast("Nothing to export");
+        return;
+      }
+      const lines = [`# ${thread.title || "Chat VJ Conversation"}`, ""];
+      for (const m of thread.messages) {
+        if (m.status === "loading" || m.status === "error") continue;
+        const speaker = m.role === "user" ? state.user.name || "User" : "Chat VJ";
+        const timeStr = formatTime(m.time instanceof Date ? m.time : new Date(m.time));
+        lines.push(`## ${speaker} (${timeStr})`);
+        if (m.images && m.images.length) {
+          lines.push(`*[${m.images.length} attached image(s)]*`);
+        }
+        lines.push(m.content || "");
+        lines.push("");
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safeName = (thread.title || "chat-vj").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32) || "chat-vj";
+      a.href = url;
+      a.download = `${safeName}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function openClearModal() {
       const thread = getActiveThread();
       if (!thread || !thread.messages.length) {
         showToast("Chat is already empty");
         return;
       }
-      if (!skipConfirm && !state.clearConfirming) {
-        state.clearConfirming = true;
-        el.clearBtn.classList.add("is-confirm");
-        el.clearLabel.textContent = "Confirm?";
-        el.clearBtn.setAttribute("aria-label", "Confirm clear chat");
-        state.clearConfirmTimer = setTimeout(resetClearConfirm, 3000);
+      if (state.isGenerating) return;
+      el.clearArchiveBtn.style.display = state.isTempChat ? "none" : "flex";
+      el.clearModalBackdrop.hidden = false;
+    }
+
+    function closeClearModal() {
+      el.clearModalBackdrop.hidden = true;
+    }
+
+    function clearConversation(mode = "delete") {
+      const thread = getActiveThread();
+      closeClearModal();
+      if (!thread || !thread.messages.length) {
+        showToast("Chat is already empty");
         return;
       }
+
       resetClearConfirm();
+
+      if (mode === "archive" && !state.isTempChat) {
+        thread.archived = true;
+        const fresh = createEmptyThread();
+        state.threads.unshift(fresh);
+        state.activeThreadId = fresh.id;
+        state.messages = fresh.messages;
+        state.attachments = [];
+        saveState();
+        renderAttachments();
+        renderSidebar();
+        renderMessages();
+        updateComposerControls();
+        showToast("Saved to Archive & cleared");
+        el.composerInput.focus();
+        return;
+      }
+
+      if (mode === "export") {
+        exportThreadMarkdown(thread);
+      }
+
       thread.messages = [];
-      thread.title = "New conversation";
+      if (!state.isTempChat) thread.title = "New conversation";
       state.messages = thread.messages;
       state.attachments = [];
       state.isGenerating = false;
+      if (!state.isTempChat) saveState();
+      renderAttachments();
+      renderSidebar();
+      renderMessages();
+      updateComposerControls();
+      showToast(mode === "export" ? "Downloaded & cleared" : "Chat cleared");
+      el.composerInput.focus();
+    }
+
+    function updateTempBanner() {
+      el.tempChatBtn.classList.toggle("is-active", state.isTempChat);
+      el.tempChatBtn.setAttribute("aria-pressed", String(state.isTempChat));
+      el.tempBanner.classList.toggle("is-visible", state.isTempChat);
+    }
+
+    function toggleTempChat() {
+      if (state.isGenerating) return;
+      state.isTempChat = !state.isTempChat;
+      if (state.isTempChat) {
+        state.tempThread.messages = [];
+        state.messages = state.tempThread.messages;
+      } else {
+        const active = state.threads.find((t) => t.id === state.activeThreadId && !t.archived)
+          || state.threads.find((t) => !t.archived);
+        if (active) {
+          state.activeThreadId = active.id;
+          state.messages = active.messages;
+        } else {
+          const fresh = createEmptyThread();
+          state.threads.unshift(fresh);
+          state.activeThreadId = fresh.id;
+          state.messages = fresh.messages;
+        }
+      }
+      state.attachments = [];
+      updateTempBanner();
       renderAttachments();
       renderSidebar();
       renderMessages();
@@ -2398,18 +2860,15 @@ HTML_PAGE = r"""<!DOCTYPE html>
     function startNewThread() {
       if (state.isGenerating) return;
       resetClearConfirm();
-      const thread = {
-        id: `t${Date.now()}`,
-        group: "Today",
-        title: "New conversation",
-        locked: false,
-        unlocked: true,
-        messages: [],
-      };
+      state.isTempChat = false;
+      state.sidebarTab = "chats";
+      updateTempBanner();
+      const thread = createEmptyThread();
       state.threads.unshift(thread);
       state.activeThreadId = thread.id;
       state.messages = thread.messages;
       state.attachments = [];
+      saveState();
       renderAttachments();
       renderSidebar();
       renderMessages();
@@ -2434,10 +2893,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
         thread.unlocked = false;
         showToast("Chat re-locked");
       } else {
+        state.isTempChat = false;
+        updateTempBanner();
         state.activeThreadId = thread.id;
         state.messages = thread.messages;
       }
 
+      saveState();
       renderSidebar();
       renderMessages();
       if (thread.locked && !thread.unlocked && thread.id === state.activeThreadId) {
@@ -2445,17 +2907,55 @@ HTML_PAGE = r"""<!DOCTYPE html>
       }
     }
 
-    function deleteThread(threadId) {
-      if (state.threads.length === 1) {
-        clearConversation(true);
-        return;
-      }
-      state.threads = state.threads.filter((t) => t.id !== threadId);
+    function archiveThread(threadId) {
+      const thread = state.threads.find((t) => t.id === threadId);
+      if (!thread) return;
+      thread.archived = true;
       if (state.activeThreadId === threadId) {
-        const next = state.threads[0];
+        const next = state.threads.find((t) => !t.archived) || createEmptyThread();
+        if (!state.threads.includes(next)) state.threads.unshift(next);
         state.activeThreadId = next.id;
         state.messages = next.messages;
       }
+      saveState();
+      renderSidebar();
+      renderMessages();
+      showToast("Saved to Archive");
+    }
+
+    function restoreThread(threadId) {
+      const thread = state.threads.find((t) => t.id === threadId);
+      if (!thread) return;
+      thread.archived = false;
+      state.isTempChat = false;
+      state.sidebarTab = "chats";
+      state.activeThreadId = thread.id;
+      state.messages = thread.messages;
+      updateTempBanner();
+      saveState();
+      renderSidebar();
+      renderMessages();
+      showToast("Restored to Chats");
+    }
+
+    function deleteThread(threadId) {
+      const target = state.threads.find((t) => t.id === threadId);
+      const remainingSameFolder = state.threads.filter((t) => t.id !== threadId && Boolean(t.archived) === Boolean(target?.archived));
+      if (state.threads.length === 1 && !target?.archived) {
+        clearConversation("delete");
+        return;
+      }
+      state.threads = state.threads.filter((t) => t.id !== threadId);
+      if (!state.threads.some((t) => !t.archived)) {
+        const fresh = createEmptyThread();
+        state.threads.unshift(fresh);
+      }
+      if (state.activeThreadId === threadId || remainingSameFolder.length === 0) {
+        const next = state.threads.find((t) => !t.archived) || state.threads[0];
+        state.activeThreadId = next.id;
+        state.messages = next.messages;
+      }
+      saveState();
       renderSidebar();
       renderMessages();
     }
@@ -2498,11 +2998,30 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     el.themeToggle.addEventListener("click", () => {
       applyTheme(state.theme === "dark" ? "light" : "dark");
+      saveState();
     });
 
-    el.clearBtn.addEventListener("click", () => clearConversation(false));
+    el.tempChatBtn.addEventListener("click", toggleTempChat);
+    el.clearBtn.addEventListener("click", openClearModal);
+    el.clearModalCancel.addEventListener("click", closeClearModal);
+    el.clearModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === el.clearModalBackdrop) closeClearModal();
+    });
+    el.clearArchiveBtn.addEventListener("click", () => clearConversation("archive"));
+    el.clearExportBtn.addEventListener("click", () => clearConversation("export"));
+    el.clearDeleteBtn.addEventListener("click", () => clearConversation("delete"));
+
     el.sidebarNew.addEventListener("click", startNewThread);
     el.lockNewChatBtn.addEventListener("click", startNewThread);
+
+    el.tabChats.addEventListener("click", () => {
+      state.sidebarTab = "chats";
+      renderSidebar();
+    });
+    el.tabSaved.addEventListener("click", () => {
+      state.sidebarTab = "saved";
+      renderSidebar();
+    });
 
     el.sidebarSearch.addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
@@ -2515,6 +3034,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
         if (state.isGenerating) return;
         const { action, threadId } = actionBtn.dataset;
         if (action === "lock") toggleThreadLock(threadId);
+        else if (action === "archive") archiveThread(threadId);
+        else if (action === "restore") restoreThread(threadId);
+        else if (action === "export") exportThreadMarkdown(state.threads.find((t) => t.id === threadId));
         else if (action === "rename") openModal("rename", threadId);
         else if (action === "delete") deleteThread(threadId);
         return;
@@ -2525,8 +3047,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
       const thread = state.threads.find((t) => t.id === item.dataset.threadId);
       if (!thread) return;
       resetClearConfirm();
+      state.isTempChat = false;
+      updateTempBanner();
       state.activeThreadId = thread.id;
       state.messages = thread.messages;
+      saveState();
       renderSidebar();
       renderMessages();
       if (thread.locked && !thread.unlocked) {
@@ -2573,6 +3098,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
           thread.locked = true;
           thread.unlocked = false;
         }
+        saveState();
         closeModal();
         renderSidebar();
         renderMessages();
@@ -2583,6 +3109,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
           return;
         }
         if (thread) thread.title = val;
+        saveState();
         closeModal();
         renderSidebar();
       }
@@ -2610,6 +3137,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       }
       state.user.name = name;
       state.loggedOut = false;
+      saveState();
       renderUserFooter();
       renderMessages();
       el.composerInput.focus();
@@ -2668,6 +3196,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        closeClearModal();
         closeModal();
         resetClearConfirm();
         if (window.innerWidth < 1024 && state.sidebarOpen) setSidebarOpen(false);
@@ -2684,10 +3213,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       updateComposerControls();
     });
 
-    applyTheme("dark");
+    loadState();
+    applyTheme(state.theme);
     setSidebarOpen(state.sidebarOpen);
+    updateTempBanner();
     renderUserFooter();
     renderSidebar();
+    renderMessages();
     updateComposerControls();
   </script>
 </body>
