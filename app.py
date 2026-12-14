@@ -1811,6 +1811,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       }
     }
   </style>
+  <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
 </head>
 <body>
   <div class="app-shell">
